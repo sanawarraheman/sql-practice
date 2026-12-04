@@ -1,0 +1,217 @@
+# Day 33 - Website Traffic & Conversion Analysis
+# Date: 04 December 2026
+# Database: operator_practice
+# Tool: MySQL 8.0
+
+USE operator_practice;
+
+-- ==================================================
+-- 1. CREATE TABLE
+-- ==================================================
+
+CREATE TABLE IF NOT EXISTS website_traffic (
+    session_id INT PRIMARY KEY,
+    visitor_name VARCHAR(100),
+    traffic_source VARCHAR(50),
+    device_type VARCHAR(30),
+    visit_date DATE,
+    pages_viewed INT,
+    add_to_cart INT,
+    purchase_completed INT,
+    session_status VARCHAR(20),
+    revenue DECIMAL(10,2)
+);
+
+-- ==================================================
+-- 2. INSERT SAMPLE DATA
+-- ==================================================
+
+INSERT INTO website_traffic VALUES
+(1, 'Aman', 'Google', 'Mobile', '2026-12-01', 5, 1, 1, 'Converted', 2500),
+(2, 'Rahul', 'Instagram', 'Mobile', '2026-12-01', 2, 0, 0, 'Bounced', 0),
+(3, 'Sana', 'Google', 'Desktop', '2026-12-01', 8, 1, 1, 'Converted', 5000),
+(4, 'Arjun', 'Facebook', 'Mobile', '2026-12-02', 4, 1, 0, 'Not Converted', 0),
+(5, 'Zoya', 'Direct', 'Desktop', '2026-12-02', 6, 1, 1, 'Converted', 3500),
+(6, 'Faizan', 'Instagram', 'Mobile', '2026-12-02', 1, 0, 0, 'Bounced', 0),
+(7, 'Neha', 'Google', 'Tablet', '2026-12-02', 7, 1, 1, 'Converted', 4200),
+(8, 'Imran', 'Facebook', 'Desktop', '2026-12-03', 3, 1, 0, 'Not Converted', 0),
+(9, 'Ayesha', 'Direct', 'Mobile', '2026-12-03', 9, 1, 1, 'Converted', 6000),
+(10, 'Kabir', 'Instagram', 'Desktop', '2026-12-03', 2, 0, 0, 'Bounced', 0),
+(11, 'Sameer', 'Google', 'Mobile', '2026-12-04', 5, 1, 1, 'Converted', 3000),
+(12, 'Hina', 'Facebook', 'Mobile', '2026-12-04', 4, 1, 0, 'Not Converted', 0),
+(13, 'Riya', 'Direct', 'Desktop', '2026-12-04', 6, 1, 1, 'Converted', 4500),
+(14, 'Irfan', 'Instagram', 'Mobile', '2026-12-04', 1, 0, 0, 'Bounced', 0),
+(15, 'Meera', 'Google', 'Desktop', '2026-12-04', 10, 1, 1, 'Converted', 7000)
+
+ON DUPLICATE KEY UPDATE
+visitor_name = VALUES(visitor_name),
+traffic_source = VALUES(traffic_source),
+device_type = VALUES(device_type),
+visit_date = VALUES(visit_date),
+pages_viewed = VALUES(pages_viewed),
+add_to_cart = VALUES(add_to_cart),
+purchase_completed = VALUES(purchase_completed),
+session_status = VALUES(session_status),
+revenue = VALUES(revenue);
+
+-- ==================================================
+-- 3. BASIC DATA EXPLORATION
+-- ==================================================
+
+-- Q1: Display all website sessions
+SELECT *
+FROM website_traffic;
+
+-- Q2: Total website visitors/sessions
+SELECT COUNT(*) AS total_sessions
+FROM website_traffic;
+
+-- Q3: Total purchases
+SELECT SUM(purchase_completed) AS total_purchases
+FROM website_traffic;
+
+-- Q4: Total website revenue
+SELECT SUM(revenue) AS total_revenue
+FROM website_traffic;
+
+-- ==================================================
+-- 4. TRAFFIC SOURCE ANALYSIS
+-- ==================================================
+
+-- Q5: Sessions by traffic source
+SELECT traffic_source,
+       COUNT(*) AS total_sessions
+FROM website_traffic
+GROUP BY traffic_source
+ORDER BY total_sessions DESC;
+
+-- Q6: Revenue by traffic source
+SELECT traffic_source,
+       SUM(revenue) AS total_revenue
+FROM website_traffic
+GROUP BY traffic_source
+ORDER BY total_revenue DESC;
+
+-- Q7: Purchase conversion rate by traffic source
+SELECT traffic_source,
+       COUNT(*) AS total_sessions,
+       SUM(purchase_completed) AS total_purchases,
+       ROUND(
+           SUM(purchase_completed) * 100.0 / COUNT(*),
+           2
+       ) AS conversion_rate
+FROM website_traffic
+GROUP BY traffic_source
+ORDER BY conversion_rate DESC;
+
+-- ==================================================
+-- 5. DEVICE ANALYSIS
+-- ==================================================
+
+-- Q8: Device-wise visitor count
+SELECT device_type,
+       COUNT(*) AS total_sessions
+FROM website_traffic
+GROUP BY device_type;
+
+-- Q9: Device-wise revenue
+SELECT device_type,
+       SUM(revenue) AS total_revenue
+FROM website_traffic
+GROUP BY device_type
+ORDER BY total_revenue DESC;
+
+-- Q10: Device-wise conversion rate
+SELECT device_type,
+       ROUND(
+           SUM(purchase_completed) * 100.0 / COUNT(*),
+           2
+       ) AS conversion_rate
+FROM website_traffic
+GROUP BY device_type;
+
+-- ==================================================
+-- 6. CONVERSION FUNNEL ANALYSIS
+-- ==================================================
+
+-- Q11: Total sessions, cart additions and purchases
+SELECT COUNT(*) AS total_sessions,
+       SUM(add_to_cart) AS cart_sessions,
+       SUM(purchase_completed) AS purchases
+FROM website_traffic;
+
+-- Q12: Cart-to-purchase conversion percentage
+SELECT
+       ROUND(
+           SUM(purchase_completed) * 100.0 /
+           NULLIF(SUM(add_to_cart), 0),
+           2
+       ) AS cart_to_purchase_percentage
+FROM website_traffic;
+
+-- Q13: Bounce rate
+SELECT
+       COUNT(CASE
+           WHEN session_status = 'Bounced' THEN 1
+       END) AS bounced_sessions,
+       COUNT(*) AS total_sessions,
+       ROUND(
+           COUNT(CASE
+               WHEN session_status = 'Bounced' THEN 1
+           END) * 100.0 / COUNT(*),
+           2
+       ) AS bounce_rate
+FROM website_traffic;
+
+-- ==================================================
+-- 7. ADVANCED ANALYSIS
+-- ==================================================
+
+-- Q14: Rank traffic sources by revenue
+SELECT traffic_source,
+       SUM(revenue) AS total_revenue,
+       RANK() OVER (
+           ORDER BY SUM(revenue) DESC
+       ) AS revenue_rank
+FROM website_traffic
+GROUP BY traffic_source;
+
+-- Q15: CTE - Traffic source performance report
+WITH traffic_report AS (
+    SELECT traffic_source,
+           COUNT(*) AS total_sessions,
+           SUM(purchase_completed) AS total_purchases,
+           SUM(revenue) AS total_revenue
+    FROM website_traffic
+    GROUP BY traffic_source
+)
+SELECT traffic_source,
+       total_sessions,
+       total_purchases,
+       total_revenue,
+       ROUND(
+           total_purchases * 100.0 / total_sessions,
+           2
+       ) AS conversion_rate,
+       CASE
+           WHEN total_purchases * 100.0 / total_sessions >= 50
+               THEN 'High Conversion'
+           WHEN total_purchases * 100.0 / total_sessions >= 25
+               THEN 'Medium Conversion'
+           ELSE 'Low Conversion'
+       END AS performance
+FROM traffic_report
+ORDER BY conversion_rate DESC;
+
+-- Q16: Daily website performance
+SELECT visit_date,
+       COUNT(*) AS total_sessions,
+       SUM(purchase_completed) AS purchases,
+       SUM(revenue) AS daily_revenue
+FROM website_traffic
+GROUP BY visit_date
+ORDER BY visit_date;
+
+-- ==================================================
+-- PROJECT COMPLETED
+-- ==================================================
